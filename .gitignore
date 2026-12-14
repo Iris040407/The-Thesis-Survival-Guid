@@ -1,0 +1,18 @@
+# 環境變數與金鑰
+.env
+.env.*
+!.env.example
+
+# Wiki 資料與翻譯快取
+wiki/
+.cache/
+
+# 論文 PDF 檔案
+*.pdf
+
+# Python 快取與虛擬環境
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
