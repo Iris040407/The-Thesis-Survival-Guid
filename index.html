@@ -49,6 +49,7 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
 #status{position:sticky;top:0;z-index:10;background:#142426;color:#fff;padding:8px 24px}
 #status.err{background:#8c2f1b}
 .muted{color:var(--sub);font-size:14px}
+.key-mask{-webkit-text-security:disc;text-security:disc}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -88,9 +89,11 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
     <label id="endpoint-wrap" hidden style="display:block;margin-bottom:10px">API 端點網址（Chat Completions）
       <input id="endpoint" value="https://api.groq.com/openai/v1/chat/completions" placeholder="https://.../v1/chat/completions">
     </label>
-    <label>API 金鑰（可貼上多組備用金鑰，每行一組；達流量限制會自動輪替）
-      <textarea id="key" rows="2" placeholder="gsk_... 或 AIza... / sk-...（多組請換行或逗號分隔）" autocomplete="off"></textarea>
-    </label>
+    <div class="row" style="justify-content:space-between;margin-bottom:4px">
+      <label for="key" style="font-weight:600">API 金鑰（可貼上多組備用金鑰，每行一組；預設已遮罩防錄影外洩）</label>
+      <button type="button" id="toggleKey" style="min-height:30px;padding:2px 10px;font-size:13px">顯示金鑰</button>
+    </div>
+    <textarea id="key" class="key-mask" rows="2" placeholder="gsk_... 或 AIza... / sk-...（多組請換行或逗號分隔）" autocomplete="off" spellcheck="false"></textarea>
     <p class="muted" id="provider-hint">可到 <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>（Groq）或 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>（Gemini）申請。金鑰只留在這個分頁，關閉就清除。</p>
   </div>
   <div class="card">
@@ -190,6 +193,10 @@ function saveSessionApi() {
 $('key').oninput = saveSessionApi;
 $('model').oninput = saveSessionApi;
 $('endpoint').oninput = saveSessionApi;
+$('toggleKey').onclick = () => {
+  const masked = $('key').classList.toggle('key-mask');
+  $('toggleKey').textContent = masked ? '顯示金鑰' : '隱藏金鑰';
+};
 
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify(dex)); }
