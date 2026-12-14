@@ -368,14 +368,37 @@ $('relink-file').onchange = async e => {
   if (!f || !paper) return;
   if (!/\.pdf$/i.test(f.name)) return status('只接受 PDF 檔。', true);
   try {
-    status('正在載入原始 PDF 版面…');
+    status('正在比對 PDF 內容是否為同一篇論文…');
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const bytes = await f.arrayBuffer();
-    pdfDoc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+    const tempDoc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+
+    // 讀取新 PDF 前兩頁文字，與目前論文開頭段落比對
+    const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+    let pdfText = '';
+    for (let i = 1; i <= Math.min(2, tempDoc.numPages); i++) {
+      const page = await tempDoc.getPage(i);
+      const tc = await page.getTextContent();
+      pdfText += norm(tc.items.map(it => it.str).join(' '));
+    }
+    const samples = paper.sections.flatMap(s => s.paras)
+      .map(p => norm(p.en))
+      .filter(t => t.length >= 25)
+      .slice(0, 5)
+      .map(t => t.slice(0, 25));
+
+    if (samples.length) {
+      const hits = samples.filter(s => pdfText.includes(s)).length;
+      if (hits < Math.ceil(samples.length * 0.4)) {
+        return status(`這個 PDF 的內容與目前論文《${paper.title}》不符，已取消補掛，請確認是否選錯檔案。`, true);
+      }
+    }
+
+    pdfDoc = tempDoc;
     paper.numPages = pdfDoc.numPages;
     await savePdfBlob(paper.id, bytes);
     openReader();
-    status('已恢復原論文 PDF 版面（原有翻譯與筆記已保留）。');
+    status('已驗證為同一篇論文，並恢復原 PDF 版面（原有翻譯與筆記已保留）。');
   } catch (err) { status('PDF 載入失敗：' + err.message, true); }
 };
 
