@@ -590,7 +590,7 @@ async function ask(system, user) {
   if (!keys.length) throw new Error('請先到首頁貼上至少一組 API 金鑰。');
   const provider = $('provider').value;
   const endpoint = $('endpoint').value.trim();
-  const model = $('model').value.trim();
+  let model = $('model').value.trim();
   if (!endpoint) throw new Error('請填寫 API 端點網址。');
   if (!model) throw new Error('請填寫模型名稱。');
 
