@@ -132,6 +132,10 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
           <canvas id="pdf-canvas"></canvas>
           <div id="pdf-text" class="textLayer"></div>
         </div>
+        <div id="relink-bar" class="row" hidden style="padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--border);justify-content:space-between">
+          <span class="muted">目前為純文字檢視（匯入備份不含 PDF 檔）</span>
+          <label class="btn" style="padding:4px 12px;min-height:34px;font-size:14px">📄 補掛原始 PDF（恢復原排版）<input id="relink-file" type="file" accept=".pdf,application/pdf" hidden></label>
+        </div>
         <div id="plain-source" class="plain-source" hidden></div>
       </div>
 
@@ -282,7 +286,8 @@ async function detectPdfTitle(doc, page1Lines, fallbackName) {
   // 1. 從第一頁字體最大的標題行擷取論文名稱
   const candidates = (page1Lines || []).filter(l =>
     l.text.length >= 4 &&
-    !/^(https?:|www\.|doi:|arxiv:|published|proceedings|scientific reports|nature|ieee|acm|\d+$)/i.test(l.text)
+    !/^(https?:|www\.|doi:|arxiv:|published|proceedings|scientific reports|nature|ieee|acm|\d+(st|nd|rd|th)?\s+annual|\d+$)/i.test(l.text) &&
+    !/\b(conference on|aaai|cvpr|iccv|eccv|neurips|icml|iclr|acl|emnlp|sigir|kdd)\b/i.test(l.text)
   );
   if (candidates.length) {
     const maxH = Math.max(...candidates.map(l => l.h));
@@ -301,6 +306,37 @@ async function detectPdfTitle(doc, page1Lines, fallbackName) {
   return fallbackName;
 }
 
+/* ---------- IndexedDB 本機保存原始 PDF（重開不用重傳） ---------- */
+function openPdfDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('paperdex-pdfs', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('pdfs');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function savePdfBlob(id, bytes) {
+  try {
+    const db = await openPdfDb();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('pdfs', 'readwrite');
+      tx.objectStore('pdfs').put(bytes, id);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  } catch (e) {}
+}
+async function loadPdfBlob(id) {
+  try {
+    const db = await openPdfDb();
+    return await new Promise((res, rej) => {
+      const tx = db.transaction('pdfs', 'readonly');
+      const r = tx.objectStore('pdfs').get(id);
+      r.onsuccess = () => res(r.result || null);
+      r.onerror = () => rej(r.error);
+    });
+  } catch (e) { return null; }
+}
+
 async function loadPdf(f) {
   if (busy) return;
   if (!/\.pdf$/i.test(f.name)) return status('只接受 PDF 檔。', true);
@@ -310,7 +346,7 @@ async function loadPdf(f) {
     status('讀取 PDF 中…');
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const bytes = await f.arrayBuffer();
-    pdfDoc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
+    pdfDoc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
     const pages = [];
     for (let i = 1; i <= pdfDoc.numPages; i++) {
       const page = await pdfDoc.getPage(i);
@@ -323,8 +359,25 @@ async function loadPdf(f) {
     const lines = pages.flatMap(p => p.filter(l => !(pdfDoc.numPages > 2 && count[l.text.replace(/\d+/g, '#')] > pdfDoc.numPages / 2)));
     const detectedTitle = await detectPdfTitle(pdfDoc, pages[0], f.name.replace(/\.pdf$/i, ''));
     setPaper(detectedTitle, toSections(lines), pdfDoc.numPages);
+    await savePdfBlob(paper.id, bytes);
   } catch (e) { status('PDF 讀取失敗：' + e.message, true); }
 }
+
+$('relink-file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !paper) return;
+  if (!/\.pdf$/i.test(f.name)) return status('只接受 PDF 檔。', true);
+  try {
+    status('正在載入原始 PDF 版面…');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const bytes = await f.arrayBuffer();
+    pdfDoc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+    paper.numPages = pdfDoc.numPages;
+    await savePdfBlob(paper.id, bytes);
+    openReader();
+    status('已恢復原論文 PDF 版面（原有翻譯與筆記已保留）。');
+  } catch (err) { status('PDF 載入失敗：' + err.message, true); }
+};
 
 $('file').onchange = e => { if (e.target.files[0]) loadPdf(e.target.files[0]); e.target.value = ''; };
 const drop = $('drop');
@@ -348,10 +401,13 @@ async function renderPdfPage() {
   if (!pdfDoc) {
     stage.hidden = true;
     toolbar.hidden = true;
+    $('relink-bar').hidden = false;
     plain.hidden = false;
     plain.textContent = paper.sections.flatMap(s => s.paras.map(p => `[${p.id}] ${p.en}`)).join('\n\n');
     return;
   }
+
+  $('relink-bar').hidden = true;
 
   stage.hidden = false;
   toolbar.hidden = false;
@@ -593,9 +649,18 @@ $('analyze').onclick = () => run(async () => {
 });
 
 /* ---------- 圖鑑 ---------- */
-function goTo(d, pid) {
+async function goTo(d, pid) {
   if (busy) return status('正在處理中，完成後再切換論文。');
-  if (paper && paper.id !== d.id) pdfDoc = null;
+  if (!paper || paper.id !== d.id || !pdfDoc) {
+    pdfDoc = null;
+    const savedBytes = await loadPdfBlob(d.id);
+    if (savedBytes && window.pdfjsLib) {
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        pdfDoc = await pdfjsLib.getDocument({ data: savedBytes.slice(0), isEvalSupported: false }).promise;
+      } catch (e) { pdfDoc = null; }
+    }
+  }
   paper = d;
   if (pid) {
     const target = d.sections.flatMap(s => s.paras).find(p => p.id === pid);
