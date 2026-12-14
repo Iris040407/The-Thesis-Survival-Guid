@@ -546,7 +546,7 @@ $('zoomOut').onclick = () => { zoom = Math.max(0.75, zoom - 0.15); renderPdfPage
 /* ---------- 呼叫 AI API（支援多家服務商與多組金鑰輪替） ---------- */
 const PROVIDERS = {
   groq: { endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b' },
-  gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash' },
+  gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-2.5-flash' },
   openai: { endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
   openrouter: { endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-4o-mini' },
   custom: { endpoint: '', model: '' }
@@ -568,26 +568,47 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ask(system, user) {
   const keys = getKeys();
   if (!keys.length) throw new Error('請先到首頁貼上至少一組 API 金鑰。');
+  const provider = $('provider').value;
   const endpoint = $('endpoint').value.trim();
+  const model = $('model').value.trim();
   if (!endpoint) throw new Error('請填寫 API 端點網址。');
+  if (!model) throw new Error('請填寫模型名稱。');
 
   let useJsonFormat = true;
   let lastErr = '';
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const activeKey = keys[keyIndex % keys.length];
-    const payload = {
-      model: $('model').value.trim(),
-      temperature: 0.2,
-      messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
-    };
-    if (useJsonFormat) payload.response_format = { type: 'json_object' };
+    let res;
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + activeKey },
-      body: JSON.stringify(payload)
-    });
+    if (provider === 'gemini') {
+      const geminiModel = model.replace(/^models\//, '');
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(activeKey)}`;
+      const genConfig = { temperature: 0.2 };
+      if (useJsonFormat) genConfig.responseMimeType = 'application/json';
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: user }] }],
+          generationConfig: genConfig
+        })
+      });
+    } else {
+      const payload = {
+        model,
+        temperature: 0.2,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
+      };
+      if (useJsonFormat) payload.response_format = { type: 'json_object' };
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + activeKey },
+        body: JSON.stringify(payload)
+      });
+    }
+
     if (res.status === 429) {
       if (keys.length > 1) {
         keyIndex = (keyIndex + 1) % keys.length;
@@ -604,16 +625,24 @@ async function ask(system, user) {
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       const msg = (body.error && body.error.message) || '';
-      if ((body.error && body.error.code === 'json_validate_failed') || /response_format|json_object/i.test(msg)) {
+      if ((body.error && body.error.code === 'json_validate_failed') || /response_format|responseMimeType|json_object/i.test(msg)) {
         useJsonFormat = false;
         lastErr = msg || 'JSON 格式驗證失敗，已改用一般模式重試';
         continue;
       }
-      throw new Error(res.status === 401 ? 'API 金鑰無效，請檢查是否貼錯或過期。' : msg || '連線失敗 ' + res.status);
+      if (res.status === 401 || res.status === 403 || /API_KEY_INVALID/i.test(msg)) {
+        throw new Error('API 金鑰無效或沒有權限，請檢查是否貼錯或過期。');
+      }
+      if (res.status === 404) {
+        throw new Error(`找不到模型「${model}」或端點（404），請確認模型名稱是否正確（例如 gemini-2.5-flash）。`);
+      }
+      throw new Error(msg || '連線失敗 ' + res.status);
     }
     try {
       const data = await res.json();
-      const raw = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+      const raw = provider === 'gemini'
+        ? ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '')
+        : ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '');
       const match = raw.match(/\{[\s\S]*\}/);
       if (!match) {
         lastErr = 'AI 未回傳 JSON 格式';
