@@ -594,14 +594,14 @@ async function ask(system, user) {
   if (!endpoint) throw new Error('請填寫 API 端點網址。');
   if (!model) throw new Error('請填寫模型名稱。');
 
+  let effectiveProvider = provider;
+  let effectiveModel = model;
+  let effectiveEndpoint = endpoint;
   let useJsonFormat = true;
   let lastErr = '';
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const activeKey = keys[keyIndex % keys.length];
-    let effectiveProvider = provider;
-    let effectiveModel = model;
-    let effectiveEndpoint = endpoint;
 
     if (provider !== 'custom') {
       if (activeKey.startsWith('AIza')) {
@@ -615,8 +615,9 @@ async function ask(system, user) {
     }
 
     let res;
+    let geminiModel = '';
     if (effectiveProvider === 'gemini') {
-      const geminiModel = effectiveModel.replace(/^models\//, '');
+      geminiModel = effectiveModel.replace(/^models\//, '');
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(activeKey)}`;
       const genConfig = { temperature: 0.2 };
       if (useJsonFormat) genConfig.responseMimeType = 'application/json';
@@ -668,7 +669,26 @@ async function ask(system, user) {
         throw new Error(`API 金鑰無效或沒有權限（${msg || res.status}），請檢查是否貼錯或過期。`);
       }
       if (res.status === 404) {
-        throw new Error(`找不到模型「${model}」或端點（404），請確認模型名稱是否正確（例如 gemini-2.5-flash）。`);
+        if (effectiveProvider === 'gemini') {
+          try {
+            const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(activeKey)}`);
+            const listData = await listRes.json();
+            const avail = (listData.models || [])
+              .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map(m => m.name.replace(/^models\//, ''))
+              .filter(n => n !== geminiModel && /gemini/i.test(n));
+            const fallback = avail.find(n => /flash/i.test(n) && !/tts|image|lite/i.test(n)) || avail.find(n => /flash/i.test(n)) || avail[0];
+            if (fallback) {
+              model = fallback;
+              effectiveModel = fallback;
+              $('model').value = fallback;
+              saveSessionApi();
+              status(`模型「${geminiModel}」目前不可用，已自動切換為「${fallback}」重試…`);
+              continue;
+            }
+          } catch (e) {}
+        }
+        throw new Error(`找不到模型「${effectiveModel}」或端點（404），請確認模型名稱是否正確。`);
       }
       throw new Error(msg || '連線失敗 ' + res.status);
     }
