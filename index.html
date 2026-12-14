@@ -169,8 +169,27 @@ const STORE = 'paperdex.v1';
 let paper = null, pdfDoc = null, currentPage = 1, zoom = 1.25, busy = false, kwFilter = '';
 let dex = [];
 try { dex = JSON.parse(localStorage.getItem(STORE)) || []; } catch (e) {}
-try { $('key').value = sessionStorage.getItem('groqKey') || ''; } catch (e) {}
-$('key').oninput = () => { try { sessionStorage.setItem('groqKey', $('key').value.trim()); } catch (e) {} };
+try {
+  $('key').value = sessionStorage.getItem('groqKey') || '';
+  const savedProv = sessionStorage.getItem('apiProvider');
+  if (savedProv && $('provider').querySelector(`option[value="${savedProv}"]`)) $('provider').value = savedProv;
+  const savedModel = sessionStorage.getItem('apiModel');
+  if (savedModel) $('model').value = savedModel;
+  const savedEp = sessionStorage.getItem('apiEndpoint');
+  if (savedEp) $('endpoint').value = savedEp;
+  $('endpoint-wrap').hidden = $('provider').value !== 'custom';
+} catch (e) {}
+function saveSessionApi() {
+  try {
+    sessionStorage.setItem('groqKey', $('key').value.trim());
+    sessionStorage.setItem('apiProvider', $('provider').value);
+    sessionStorage.setItem('apiModel', $('model').value.trim());
+    sessionStorage.setItem('apiEndpoint', $('endpoint').value.trim());
+  } catch (e) {}
+}
+$('key').oninput = saveSessionApi;
+$('model').oninput = saveSessionApi;
+$('endpoint').oninput = saveSessionApi;
 
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify(dex)); }
@@ -558,6 +577,7 @@ $('provider').onchange = () => {
   $('endpoint-wrap').hidden = $('provider').value !== 'custom';
   if (p.endpoint) $('endpoint').value = p.endpoint;
   if (p.model) $('model').value = p.model;
+  saveSessionApi();
 };
 
 function getKeys() {
@@ -579,10 +599,24 @@ async function ask(system, user) {
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const activeKey = keys[keyIndex % keys.length];
-    let res;
+    let effectiveProvider = provider;
+    let effectiveModel = model;
+    let effectiveEndpoint = endpoint;
 
-    if (provider === 'gemini') {
-      const geminiModel = model.replace(/^models\//, '');
+    if (provider !== 'custom') {
+      if (activeKey.startsWith('AIza')) {
+        effectiveProvider = 'gemini';
+        if (!/^gemini/i.test(effectiveModel)) effectiveModel = PROVIDERS.gemini.model;
+      } else if (activeKey.startsWith('gsk_')) {
+        effectiveProvider = 'groq';
+        effectiveEndpoint = PROVIDERS.groq.endpoint;
+        if (/^gemini/i.test(effectiveModel)) effectiveModel = PROVIDERS.groq.model;
+      }
+    }
+
+    let res;
+    if (effectiveProvider === 'gemini') {
+      const geminiModel = effectiveModel.replace(/^models\//, '');
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(activeKey)}`;
       const genConfig = { temperature: 0.2 };
       if (useJsonFormat) genConfig.responseMimeType = 'application/json';
@@ -597,12 +631,12 @@ async function ask(system, user) {
       });
     } else {
       const payload = {
-        model,
+        model: effectiveModel,
         temperature: 0.2,
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
       };
       if (useJsonFormat) payload.response_format = { type: 'json_object' };
-      res = await fetch(endpoint, {
+      res = await fetch(effectiveEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + activeKey },
         body: JSON.stringify(payload)
@@ -631,7 +665,7 @@ async function ask(system, user) {
         continue;
       }
       if (res.status === 401 || res.status === 403 || /API_KEY_INVALID/i.test(msg)) {
-        throw new Error('API 金鑰無效或沒有權限，請檢查是否貼錯或過期。');
+        throw new Error(`API 金鑰無效或沒有權限（${msg || res.status}），請檢查是否貼錯或過期。`);
       }
       if (res.status === 404) {
         throw new Error(`找不到模型「${model}」或端點（404），請確認模型名稱是否正確（例如 gemini-2.5-flash）。`);
@@ -640,7 +674,7 @@ async function ask(system, user) {
     }
     try {
       const data = await res.json();
-      const raw = provider === 'gemini'
+      const raw = effectiveProvider === 'gemini'
         ? ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '')
         : ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '');
       const match = raw.match(/\{[\s\S]*\}/);
