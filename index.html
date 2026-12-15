@@ -50,6 +50,9 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
 #status.err{background:#8c2f1b}
 .muted{color:var(--sub);font-size:14px}
 .key-mask{-webkit-text-security:disc;text-security:disc}
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal-box{background:#fff;border-radius:16px;max-width:740px;width:100%;max-height:92vh;overflow:auto;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.modal-box img{width:100%;height:auto;border-radius:10px;border:1px solid var(--border);display:block}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -160,6 +163,19 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
   <div id="kwBar"></div>
   <div id="cards"></div>
 </section>
+
+<div id="img-modal" class="modal-backdrop" hidden>
+  <div class="modal-box">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <strong style="font-size:18px">論文摘要圖片預覽</strong>
+      <div class="row">
+        <button id="dl-summary-img" class="primary">下載 PNG 圖片</button>
+        <button id="close-img-modal">關閉</button>
+      </div>
+    </div>
+    <img id="summary-img-preview" alt="論文摘要圖片">
+  </div>
+</div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -799,7 +815,8 @@ $('analyze').onclick = () => run(async () => {
   };
   const i = dex.findIndex(d => isDuplicatePaper(d, paper));
   if (i >= 0) dex[i] = paper; else dex.unshift(paper);
-  save(); status('已收進圖鑑。重點依各節開頭整理，請回原文核對。'); show('dex');
+  save(); status('已收進圖鑑，並已生成論文摘要圖片！'); show('dex');
+  openSummaryImage(paper);
 });
 
 /* ---------- 圖鑑 ---------- */
@@ -854,19 +871,222 @@ function renderDex() {
       zh.onchange = () => { t.zh = zh.value.trim() || t.zh; save(); status('譯名已更新，之後新翻譯的段落會沿用。'); };
       td.append(zh); tr.append(el('th', t.en), td, el('td', t.explain)); table.append(tr);
     });
-    const row = el('div', null, 'row'), open = el('button', '打開對照'), rename = el('button', '修改標題'), del = el('button', '刪除');
+    const row = el('div', null, 'row'), open = el('button', '打開對照'), imgBtn = el('button', '生成摘要圖片', 'primary'), rename = el('button', '修改標題'), del = el('button', '刪除');
     open.onclick = () => goTo(d);
+    imgBtn.onclick = () => openSummaryImage(d);
     rename.onclick = () => {
       const next = prompt('請輸入論文正式標題：', d.title);
       if (next && next.trim()) { d.title = next.trim(); save(); renderDex(); status('已更新論文標題。'); }
     };
     del.onclick = () => { if (busy) return status('正在處理中，完成後再刪除。'); if (confirm('刪除「' + d.title + '」？')) { dex = dex.filter(x => x !== d); save(); renderDex(); } };
-    row.append(open, rename, del); c.append(det, row);
+    row.append(open, imgBtn, rename, del); c.append(det, row);
     return c;
   }));
   if (!list.length) $('cards').append(el('div', dex.length ? '找不到符合的論文。' : '圖鑑還是空的，先去讀一篇吧。', 'card'));
 }
 $('search').oninput = renderDex;
+
+/* ---------- 論文摘要圖片生成 (Canvas PNG) ---------- */
+function wrapCanvasText(ctx, text, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const ch of String(text || '')) {
+    if (ch === '\n') { lines.push(line); line = ''; continue; }
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      // 英文單字盡量不在字中斷行
+      const lastSpace = line.lastIndexOf(' ');
+      if (/[a-zA-Z0-9]$/.test(line) && /[a-zA-Z0-9]/.test(ch) && lastSpace > line.length * 0.4) {
+        lines.push(line.slice(0, lastSpace));
+        line = line.slice(lastSpace + 1) + ch;
+      } else {
+        lines.push(line);
+        line = ch;
+      }
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
+function drawRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function buildSummaryImageDataUrl(d) {
+  const W = 1200, pad = 48, innerW = W - pad * 2;
+  const fontBase = '"Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+
+  // 先計算所有文字行數與總高度
+  ctx.font = `700 34px ${fontBase}`;
+  const titleLines = wrapCanvasText(ctx, d.title || '未命名論文', innerW - 64);
+
+  const keywords = (d.info && d.info.keywords ? d.info.keywords : []).slice(0, 6);
+  ctx.font = `500 20px ${fontBase}`;
+  let kwRows = 1, kwX = 0;
+  keywords.forEach(k => {
+    const bw = ctx.measureText(k).width + 28;
+    if (kwX + bw > innerW - 64) { kwRows++; kwX = 0; }
+    kwX += bw + 10;
+  });
+
+  const headerH = 88 + titleLines.length * 46 + (keywords.length ? kwRows * 42 + 12 : 0) + 24;
+
+  ctx.font = `400 22px ${fontBase}`;
+  const introLines = wrapCanvasText(ctx, (d.info && d.info.intro) || '尚無簡介', innerW - 48);
+  const introH = 54 + introLines.length * 34;
+
+  const pointBlocks = FIELDS.map(([k, label]) => {
+    const v = (d.info && d.info.points && d.info.points[k]) || {};
+    const refs = (v.refs && v.refs.length) ? ` [${v.refs.join(', ')}]` : '';
+    ctx.font = `400 21px ${fontBase}`;
+    const lines = wrapCanvasText(ctx, (v.text || '節錄中未提到') + refs, innerW - 48);
+    return { label, lines, h: 52 + lines.length * 32 };
+  });
+  const pointsTotalH = pointBlocks.reduce((s, b) => s + b.h + 16, 0);
+
+  const terms = (d.info && d.info.terms ? d.info.terms : []).slice(0, 6);
+  const termText = terms.map(t => `${t.en}（${t.zh}）`).join('  ·  ');
+  ctx.font = `400 19px ${fontBase}`;
+  const termLines = termText ? wrapCanvasText(ctx, termText, innerW - 48) : [];
+  const termsH = termLines.length ? 52 + termLines.length * 28 : 0;
+
+  const H = pad + headerH + 24 + introH + 24 + pointsTotalH + (termsH ? termsH + 20 : 0) + 56;
+  c.width = W;
+  c.height = H;
+
+  // 背景
+  ctx.fillStyle = '#eef3f2';
+  ctx.fillRect(0, 0, W, H);
+
+  // 頂部標題卡片
+  const grad = ctx.createLinearGradient(pad, pad, W - pad, pad + headerH);
+  grad.addColorStop(0, '#0f5c63');
+  grad.addColorStop(1, '#187880');
+  drawRoundRect(ctx, pad, pad, innerW, headerH, 22);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  let y = pad + 42;
+  ctx.fillStyle = '#b9e3df';
+  ctx.font = `700 16px ${fontBase}`;
+  ctx.fillText('論文養成圖鑑  ·  PAPERDEX SUMMARY', pad + 32, y);
+
+  y += 44;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 34px ${fontBase}`;
+  titleLines.forEach(ln => { ctx.fillText(ln, pad + 32, y); y += 46; });
+
+  if (keywords.length) {
+    y += 4;
+    let kx = pad + 32;
+    ctx.font = `500 20px ${fontBase}`;
+    keywords.forEach(k => {
+      const bw = ctx.measureText(k).width + 28;
+      if (kx + bw > W - pad - 32) { y += 42; kx = pad + 32; }
+      drawRoundRect(ctx, kx, y - 24, bw, 32, 16);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(k, kx + 14, y - 1);
+      kx += bw + 10;
+    });
+  }
+
+  // 簡介卡
+  y = pad + headerH + 24;
+  drawRoundRect(ctx, pad, y, innerW, introH, 16);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = '#cfdedc';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  drawRoundRect(ctx, pad, y, 8, introH, 4);
+  ctx.fillStyle = '#0f5c63';
+  ctx.fill();
+
+  ctx.fillStyle = '#0f5c63';
+  ctx.font = `700 20px ${fontBase}`;
+  ctx.fillText('論文簡介', pad + 26, y + 34);
+  ctx.fillStyle = '#142426';
+  ctx.font = `400 22px ${fontBase}`;
+  let iy = y + 68;
+  introLines.forEach(ln => { ctx.fillText(ln, pad + 26, iy); iy += 34; });
+
+  // 五大重點卡
+  y += introH + 24;
+  pointBlocks.forEach(b => {
+    drawRoundRect(ctx, pad, y, innerW, b.h, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#cfdedc';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f5c63';
+    ctx.font = `700 20px ${fontBase}`;
+    ctx.fillText(b.label, pad + 24, y + 34);
+
+    ctx.fillStyle = '#142426';
+    ctx.font = `400 21px ${fontBase}`;
+    let by = y + 66;
+    b.lines.forEach(ln => { ctx.fillText(ln, pad + 24, by); by += 32; });
+    y += b.h + 16;
+  });
+
+  // 專有名詞速覽
+  if (termsH) {
+    drawRoundRect(ctx, pad, y, innerW, termsH, 14);
+    ctx.fillStyle = '#f6faf9';
+    ctx.fill();
+    ctx.strokeStyle = '#cfdedc';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f5c63';
+    ctx.font = `700 18px ${fontBase}`;
+    ctx.fillText('關鍵專有名詞', pad + 24, y + 32);
+
+    ctx.fillStyle = '#334e4d';
+    ctx.font = `400 19px ${fontBase}`;
+    let ty = y + 62;
+    termLines.forEach(ln => { ctx.fillText(ln, pad + 24, ty); ty += 28; });
+    y += termsH + 20;
+  }
+
+  // 頁尾
+  const totalParas = (d.sections || []).reduce((s, sec) => s + (sec.paras ? sec.paras.length : 0), 0);
+  ctx.fillStyle = '#47605f';
+  ctx.font = `400 16px ${fontBase}`;
+  ctx.fillText(`Generated by 論文養成圖鑑 (Paperdex)  ·  ${totalParas} 段落`, pad, H - 24);
+
+  return c.toDataURL('image/png');
+}
+
+function openSummaryImage(d) {
+  const url = buildSummaryImageDataUrl(d);
+  $('summary-img-preview').src = url;
+  $('img-modal').hidden = false;
+  $('dl-summary-img').onclick = () => {
+    const a = el('a');
+    a.href = url;
+    a.download = safe(d.title) + '-摘要圖卡.png';
+    a.click();
+  };
+}
+$('close-img-modal').onclick = () => { $('img-modal').hidden = true; };
+$('img-modal').onclick = e => { if (e.target === $('img-modal')) $('img-modal').hidden = true; };
 
 /* ---------- 匯出、匯入 ---------- */
 function download(name, blob) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
