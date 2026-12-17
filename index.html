@@ -874,13 +874,13 @@ $('analyze').onclick = () => run(async () => {
     status('正在分段擷取重點（1 / 2：標題、簡介、研究問題與方法）…');
     const p1 = await ask(
       '你在幫研究生整理論文筆記前半部。只根據提供內容不可猜測。用台灣繁體中文回傳 JSON（title 保留論文原英文標題）：{"title":"論文完整原標題","keywords":["中文（English）"],"intro":"3 到 4 句完整論文簡介","points":{"question":{"text":"完整說明研究問題","refs":["P1"]},"method":{"text":"完整說明提出的方法與架構","refs":["P10"]}},"terms":[{"en":"","zh":"","explain":"一句白話解釋"}]}。keywords 5 到 8 個，terms 最多 8 個。',
-      excerptRange(all.slice(0, mid), 13000)
+      excerptRange(all.slice(0, mid), 9500)
     );
     await sleep(600);
     status('正在分段擷取重點（2 / 2：資料集、實驗結果與限制）…');
     const p2 = await ask(
       '你在幫研究生整理論文筆記後半部。只根據提供內容不可猜測。用台灣繁體中文回傳 JSON：{"points":{"data":{"text":"完整說明使用的資料集與設定","refs":["P20"]},"result":{"text":"完整說明主要實驗結果與指標","refs":["P30"]},"limit":{"text":"說明論文提到的限制或未來方向","refs":["P40"]}},"terms":[{"en":"","zh":"","explain":"一句白話解釋"}]}。terms 最多 5 個；只有論文真的完全沒提到的項目，text 才填空字串。',
-      excerptRange(all.slice(mid), 13000)
+      excerptRange(all.slice(mid), 9500)
     );
     return {
       title: p1.title,
