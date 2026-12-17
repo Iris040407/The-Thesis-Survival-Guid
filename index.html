@@ -588,7 +588,7 @@ $('zoomOut').onclick = () => { zoom = Math.max(0.75, zoom - 0.15); renderPdfPage
 /* ---------- 呼叫 AI API（支援多家服務商與多組金鑰輪替） ---------- */
 const PROVIDERS = {
   groq: { endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b' },
-  gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-2.5-flash' },
+  gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-2.0-flash' },
   openai: { endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
   openrouter: { endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-4o-mini' },
   custom: { endpoint: '', model: '' }
@@ -622,8 +622,9 @@ async function ask(system, user) {
   let effectiveEndpoint = endpoint;
   let useJsonFormat = true;
   let lastErr = '';
+  let rateHits = 0;
 
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const activeKey = keys[keyIndex % keys.length];
 
     if (provider !== 'custom') {
@@ -673,26 +674,44 @@ async function ask(system, user) {
       }
     } catch (e) {
       clearTimeout(timer);
+      const waitSec = Math.min(10, 2 * (attempt + 1));
       if (e.name === 'AbortError') {
-        lastErr = '請求超過 35 秒未回應（模型回應太慢），正在重試…';
-        status(lastErr);
-        continue;
+        lastErr = '請求超過 35 秒未回應';
+        if (keys.length > 1) keyIndex = (keyIndex + 1) % keys.length;
+        status(`連線逾時，${waitSec} 秒後自動重試（第 ${attempt + 1} 次）…`);
+      } else {
+        lastErr = '網路連線不穩（' + (e.message || 'Failed to fetch') + '）';
+        status(`網路暫時中斷，${waitSec} 秒後自動重試（第 ${attempt + 1} 次）…`);
       }
-      throw e;
+      await sleep(waitSec * 1000);
+      continue;
     }
     clearTimeout(timer);
 
     if (res.status === 429) {
-      if (keys.length > 1) {
+      rateHits++;
+      if (keys.length > 1 && rateHits < keys.length) {
         keyIndex = (keyIndex + 1) % keys.length;
         status(`第 ${keyIndex === 0 ? keys.length : keyIndex} 組金鑰達流量限制，已自動切換下一組金鑰重試…`);
-        await sleep(500);
+        await sleep(600);
         continue;
       }
-      const wait = Math.ceil(Number(res.headers.get('retry-after')) || 20);
+      rateHits = 0;
+      const body429 = await res.json().catch(() => ({}));
+      const msg429 = (body429.error && body429.error.message) || '';
+      const mWait = msg429.match(/retry in\s+(\d+(?:\.\d+)?)s/i);
+      const wait = Math.ceil(Number(res.headers.get('retry-after')) || (mWait ? Number(mWait[1]) : 0) || 15);
       if (wait > 120) throw new Error('今天的免費額度可能用完了，請稍後再試或改用其他金鑰。');
       status('達到流量限制，' + wait + ' 秒後自動重試…');
       await sleep(wait * 1000);
+      continue;
+    }
+    if (res.status >= 500) {
+      const waitSec = Math.min(12, 3 * (attempt + 1));
+      lastErr = `AI 伺服器暫時忙碌（${res.status}）`;
+      if (keys.length > 1) keyIndex = (keyIndex + 1) % keys.length;
+      status(`${lastErr}，${waitSec} 秒後自動重試…`);
+      await sleep(waitSec * 1000);
       continue;
     }
     if (!res.ok) {
@@ -771,9 +790,10 @@ async function translate(paras) {
   const todo = paras.filter(p => !p.zh);
   if (!todo.length) return status('這些段落都已經翻譯過了！');
   const batches = []; let cur = [], len = 0;
-  for (const p of todo) { if (cur.length && len + p.en.length > 2500) { batches.push(cur); cur = []; len = 0; } cur.push(p); len += p.en.length; }
+  for (const p of todo) { if (cur.length && len + p.en.length > 1800) { batches.push(cur); cur = []; len = 0; } cur.push(p); len += p.en.length; }
   if (cur.length) batches.push(cur);
   for (let i = 0; i < batches.length; i++) {
+    if (i > 0) await sleep(400);
     let left = batches[i];
     for (let t = 0; t < 3 && left.length; t++) {
       status('翻譯中 ' + (i + 1) + ' / ' + batches.length);
