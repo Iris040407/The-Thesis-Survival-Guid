@@ -160,7 +160,10 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
     <button id="expJson">下載備份</button>
     <label class="btn">匯入備份<input id="imp" type="file" accept=".json" hidden></label>
   </div>
-  <div id="kwBar"></div>
+  <details id="kwDetails" class="card" style="padding:12px 18px" hidden>
+    <summary id="kwSummary" style="cursor:pointer;font-weight:700;color:var(--main);list-style-position:inside">關鍵字篩選</summary>
+    <div id="kwBar" style="margin-top:12px"></div>
+  </details>
   <div id="cards"></div>
 </section>
 
@@ -955,7 +958,10 @@ function renderDex() {
   const count = {};
   dex.forEach(d => new Set(d.info.keywords).forEach(k => count[k] = (count[k] || 0) + 1));
   if (!count[kwFilter]) kwFilter = '';
-  $('kwBar').replaceChildren(...Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, n]) => {
+  const kwEntries = Object.entries(count).sort((a, b) => b[1] - a[1]);
+  $('kwDetails').hidden = !kwEntries.length;
+  $('kwSummary').textContent = `關鍵字篩選（共 ${kwEntries.length} 個${kwFilter ? ` · 目前篩選：${kwFilter}` : ''}，點擊展開／收合）`;
+  $('kwBar').replaceChildren(...kwEntries.map(([k, n]) => {
     const b = el('button', k + ' × ' + n, 'chip' + (k === kwFilter ? ' on' : ''));
     b.onclick = () => { kwFilter = kwFilter === k ? '' : k; renderDex(); };
     return b;
