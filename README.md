@@ -8,8 +8,9 @@
 - **我的圖鑑與 Wiki 匯出**：擷取研究問題、方法、資料集、結果與限制（附段落編號跳轉），可匯出成 Obsidian 相容的 `wiki/` Markdown 壓縮檔或 JSON 備份。
 - **零後端、隱私安全**：直接用瀏覽器開啟 `index.html` 即可使用；Groq API 金鑰僅存於當前分頁 `sessionStorage`，關閉分頁即清除。
 
-## 使用手冊與常見問題
+## 使用手冊與相關文件
 - 完整操作教學與 Q&A 請見：[USER_GUIDE.md](USER_GUIDE.md)
+- 生成式 AI 協作紀錄與技術理解報告：[AI_COLLABORATION.md](AI_COLLABORATION.md)
 
 ## 使用方式
 1. 直接雙擊打開 `index.html`（或部署到 GitHub Pages）。
