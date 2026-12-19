@@ -4,6 +4,7 @@
 > - **線上網頁首頁**：https://iris040407.github.io/The-Thesis-Survival-Guid/
 > - **GitHub 程式碼倉庫**：https://github.com/Iris040407/The-Thesis-Survival-Guid
 > - **使用手冊與 Q&A**：https://github.com/Iris040407/The-Thesis-Survival-Guid/blob/main/USER_GUIDE.md
+> - **專案介紹影片（YouTube 1 分 53 秒 Demo）**：https://youtu.be/rkOTs4f58CQ
 
 ---
 
