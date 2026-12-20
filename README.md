@@ -2,7 +2,7 @@
 
 純 HTML 單檔網頁應用：上傳英文論文 PDF 後，**左欄完整保留原論文 PDF 格式與排版**，**右欄同步顯示繁體中文翻譯**，並支援重點擷取、專有名詞術語表與 Obsidian Markdown Wiki 匯出。
 
-- **專案介紹影片（YouTube 1 分 53 秒 Demo）**：https://youtu.be/rkOTs4f58CQ
+- **專案介紹影片（YouTube 1 分 53 秒 Demo）**：https://youtu.be/MLMBvSHiqT0
 - **線上網頁首頁**：https://iris040407.github.io/The-Thesis-Survival-Guid/
 
 ## 功能特色
