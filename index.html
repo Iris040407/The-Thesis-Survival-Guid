@@ -83,8 +83,6 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
           <select id="provider">
             <option value="groq">Groq（免費額度快、推薦）</option>
             <option value="gemini">Google Gemini</option>
-            <option value="openai">OpenAI</option>
-            <option value="openrouter">OpenRouter</option>
             <option value="custom">自訂（OpenAI 相容端點）</option>
           </select>
         </label>
@@ -596,8 +594,6 @@ $('zoomOut').onclick = () => { zoom = Math.max(0.75, zoom - 0.15); renderPdfPage
 const PROVIDERS = {
   groq: { endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b' },
   gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-3-flash-preview' },
-  openai: { endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
-  openrouter: { endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-4o-mini' },
   custom: { endpoint: '', model: '' }
 };
 let keyIndex = 0;

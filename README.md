@@ -17,5 +17,5 @@
 
 ## 使用方式
 1. 直接雙擊打開 `index.html`（或部署到 GitHub Pages）。
-2. 在「首頁」選擇 AI 服務商（支援 **Groq**、**Google Gemini**、**OpenAI**、**OpenRouter** 或自訂 OpenAI 相容端點），並貼上一組或多組 API 金鑰（多組可於遇到流量限制時自動輪替；金鑰僅存於當前分頁 `sessionStorage`，關閉即清除）。
+2. 在「首頁」選擇 AI 服務商（支援 **Groq**、**Google Gemini** 或自訂 OpenAI 相容端點），並貼上一組或多組 API 金鑰（多組可於遇到流量限制時自動輪替；金鑰僅存於當前分頁 `sessionStorage`，關閉即清除）。
 3. 拖曳上傳英文論文 `.pdf`（或貼上純文字），即可在「對照閱讀」開始閱讀與翻譯。

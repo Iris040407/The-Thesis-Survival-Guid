@@ -14,9 +14,7 @@ GitHub 倉庫：https://github.com/Iris040407/The-Thesis-Survival-Guid
 | 服務商 | 預設模型 | 特色與適用情境 | 金鑰申請頁面 |
 | :--- | :--- | :--- | :--- |
 | **Groq（推薦）** | `openai/gpt-oss-20b` | 推論速度極快、免費額度高，適合逐段翻譯 | [console.groq.com/keys](https://console.groq.com/keys) |
-| **Google Gemini** | `gemini-2.0-flash` | 上下文視窗極大，適合長論文一次擷取重點 | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
-| **OpenAI** | `gpt-4o-mini` | 穩定度高（需儲值額度） | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
-| **OpenRouter** | `openai/gpt-4o-mini` | 可選用多種模型（包含 `:free` 免費模型） | [openrouter.ai/keys](https://openrouter.ai/keys) |
+| **Google Gemini** | `gemini-3-flash-preview` | 上下文視窗極大，適合長論文一次擷取重點 | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | **自訂端點** | 自行填寫 | 支援任何 OpenAI 相容 API 網址與模型 | 依各服務而定 |
 
 #### 安全與多組金鑰設定
