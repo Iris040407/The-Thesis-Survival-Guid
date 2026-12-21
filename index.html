@@ -631,7 +631,8 @@ async function ask(system, user) {
   let lastErr = '';
   let rateHits = 0;
 
-  for (let attempt = 0; attempt < 8; attempt++) {
+  const maxAttempts = Math.max(8, keys.length + 5);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const activeKey = keys[keyIndex % keys.length];
 
     if (provider !== 'custom') {
@@ -696,6 +697,9 @@ async function ask(system, user) {
     clearTimeout(timer);
 
     if (res.status === 429) {
+      const body429 = await res.json().catch(() => ({}));
+      const msg429 = (body429.error && body429.error.message) || '';
+      lastErr = msg429 ? `達到流量限制（429）：${msg429.slice(0, 140)}` : '達到 API 流量限制（429），免費額度已滿';
       rateHits++;
       if (keys.length > 1 && rateHits < keys.length) {
         keyIndex = (keyIndex + 1) % keys.length;
@@ -704,8 +708,9 @@ async function ask(system, user) {
         continue;
       }
       rateHits = 0;
-      const body429 = await res.json().catch(() => ({}));
-      const msg429 = (body429.error && body429.error.message) || '';
+      if (/PerDay|daily|limit:\s*0/i.test(msg429)) {
+        throw new Error(`此模型今日免費額度已用完或未開放免費額度（${msg429.slice(0, 120)}），請改用 Groq 或更換模型（如 gemini-2.0-flash）。`);
+      }
       const mWait = msg429.match(/retry in\s+(\d+(?:\.\d+)?)s/i);
       const wait = Math.ceil(Number(res.headers.get('retry-after')) || (mWait ? Number(mWait[1]) : 0) || 15);
       if (wait > 120) throw new Error('今天的免費額度可能用完了，請稍後再試或改用其他金鑰。');
