@@ -709,7 +709,19 @@ async function ask(system, user) {
       }
       rateHits = 0;
       if (/PerDay|daily|limit:\s*0/i.test(msg429)) {
-        throw new Error(`此模型今日免費額度已用完或未開放免費額度（${msg429.slice(0, 120)}），請改用 Groq 或更換模型（如 gemini-2.0-flash）。`);
+        if (effectiveProvider === 'gemini' && !/2\.0-flash-lite/i.test(geminiModel)) {
+          const nextModel = /2\.5-flash$/i.test(geminiModel) ? 'gemini-2.0-flash'
+            : /2\.0-flash$/i.test(geminiModel) ? 'gemini-2.5-flash-lite'
+            : 'gemini-2.0-flash-lite';
+          model = nextModel;
+          effectiveModel = nextModel;
+          $('model').value = nextModel;
+          saveSessionApi();
+          status(`模型「${geminiModel}」免費額度已滿，自動切換為「${nextModel}」重試…`);
+          await sleep(500);
+          continue;
+        }
+        throw new Error(`此模型今日免費額度已用完或未開放免費額度（${msg429.slice(0, 120)}），請改用 Groq 或更換金鑰。`);
       }
       const mWait = msg429.match(/retry in\s+(\d+(?:\.\d+)?)s/i);
       const wait = Math.ceil(Number(res.headers.get('retry-after')) || (mWait ? Number(mWait[1]) : 0) || 15);
