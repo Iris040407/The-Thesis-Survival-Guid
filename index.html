@@ -595,7 +595,7 @@ $('zoomOut').onclick = () => { zoom = Math.max(0.75, zoom - 0.15); renderPdfPage
 /* ---------- 呼叫 AI API（支援多家服務商與多組金鑰輪替） ---------- */
 const PROVIDERS = {
   groq: { endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b' },
-  gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-2.0-flash' },
+  gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-3-flash-preview' },
   openai: { endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
   openrouter: { endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-4o-mini' },
   custom: { endpoint: '', model: '' }
@@ -715,7 +715,7 @@ async function ask(system, user) {
       rateHits = 0;
       if (/PerDay|daily|limit:\s*0/i.test(msg429)) {
         if (effectiveProvider === 'gemini') {
-          const candidates = ['gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-latest'];
+          const candidates = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
           const nextModel = candidates.find(m => !triedModels.has(m));
           if (nextModel) {
             model = nextModel;
@@ -766,9 +766,10 @@ async function ask(system, user) {
               .map(m => m.name.replace(/^models\//, ''))
               .filter(n => !triedModels.has(n) && /^gemini/i.test(n) && !/embedding|aqa|vision|tts|image|audio|robotics|computer-use|deep-research/i.test(n));
             const fallback =
-              avail.find(n => /^gemini-2\.0-flash$/i.test(n)) ||
+              avail.find(n => /^gemini-3-flash-preview$/i.test(n)) ||
+              avail.find(n => /^gemini-2\.5-flash$/i.test(n)) ||
               avail.find(n => /^gemini-2\.5-flash-lite$/i.test(n)) ||
-              avail.find(n => /^gemini-2\.0-flash-lite$/i.test(n)) ||
+              avail.find(n => /^gemini-2\.0-flash$/i.test(n)) ||
               avail.find(n => /flash/i.test(n) && !/latest/i.test(n)) ||
               avail.find(n => /flash/i.test(n)) ||
               avail[0];
