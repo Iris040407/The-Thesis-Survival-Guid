@@ -76,30 +76,55 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
     <a class="btn" href="https://github.com/Iris040407/The-Thesis-Survival-Guid/blob/main/USER_GUIDE.md" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">📖 使用手冊與 Q&amp;A</a>
   </p>
   <div class="card">
-    <h2>1. 選擇 AI 服務並貼上 API 金鑰</h2>
-    <div class="row" style="margin-bottom:10px">
-      <div style="flex:1 1 200px">
-        <label>AI 服務商
-          <select id="provider">
-            <option value="groq">Groq（免費額度快、推薦）</option>
-            <option value="gemini">Google Gemini</option>
-            <option value="custom">自訂（OpenAI 相容端點）</option>
-          </select>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">1. 設定 AI 服務與 API 金鑰</h2>
+      <button type="button" id="toggleKey" style="min-height:32px;padding:2px 12px;font-size:13px">顯示金鑰</button>
+    </div>
+    <div style="margin-bottom:12px">
+      <label>優先使用的 AI 服務（同時填兩家金鑰時，額度滿會自動跨服務備援）
+        <select id="provider">
+          <option value="groq">優先 Groq（額度滿自動改用 Gemini）</option>
+          <option value="gemini">優先 Google Gemini（額度滿自動改用 Groq）</option>
+          <option value="custom">自訂（OpenAI 相容端點）</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="std-keys" class="row" style="align-items:stretch">
+      <div style="flex:1 1 320px;border:1px solid var(--border);border-radius:12px;padding:12px;background:#fafdfd">
+        <div style="font-weight:700;color:var(--main);margin-bottom:6px">Groq（速度快、免費額度高）</div>
+        <label style="display:block;margin-bottom:8px;font-size:14px">模型名稱
+          <input id="model-groq" value="openai/gpt-oss-20b">
+        </label>
+        <label style="display:block;font-size:14px">Groq API 金鑰（可多組換行；預設遮罩）
+          <textarea id="key-groq" class="key-mask" rows="2" placeholder="gsk_...（多組請換行或逗號分隔）" autocomplete="off" spellcheck="false"></textarea>
         </label>
       </div>
-      <div style="flex:1 1 220px">
-        <label>模型名稱 <input id="model" value="openai/gpt-oss-20b"></label>
+
+      <div style="flex:1 1 320px;border:1px solid var(--border);border-radius:12px;padding:12px;background:#fafdfd">
+        <div style="font-weight:700;color:var(--main);margin-bottom:6px">Google Gemini（大視窗、適合長論文）</div>
+        <label style="display:block;margin-bottom:8px;font-size:14px">模型名稱
+          <input id="model-gemini" value="gemini-3-flash-preview">
+        </label>
+        <label style="display:block;font-size:14px">Gemini API 金鑰（可多組換行；預設遮罩）
+          <textarea id="key-gemini" class="key-mask" rows="2" placeholder="AIza...（多組請換行或逗號分隔）" autocomplete="off" spellcheck="false"></textarea>
+        </label>
       </div>
     </div>
-    <label id="endpoint-wrap" hidden style="display:block;margin-bottom:10px">API 端點網址（Chat Completions）
-      <input id="endpoint" value="https://api.groq.com/openai/v1/chat/completions" placeholder="https://.../v1/chat/completions">
-    </label>
-    <div class="row" style="justify-content:space-between;margin-bottom:4px">
-      <label for="key" style="font-weight:600">API 金鑰（可貼上多組備用金鑰，每行一組；預設已遮罩防錄影外洩）</label>
-      <button type="button" id="toggleKey" style="min-height:30px;padding:2px 10px;font-size:13px">顯示金鑰</button>
+
+    <div id="custom-wrap" hidden style="margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:12px;background:#fafdfd">
+      <label style="display:block;margin-bottom:8px">API 端點網址（Chat Completions）
+        <input id="endpoint" placeholder="https://.../v1/chat/completions">
+      </label>
+      <label style="display:block;margin-bottom:8px">模型名稱
+        <input id="model-custom" placeholder="例如：gpt-4o-mini">
+      </label>
+      <label style="display:block">API 金鑰（預設遮罩）
+        <textarea id="key-custom" class="key-mask" rows="2" placeholder="sk-...（多組請換行或逗號分隔）" autocomplete="off" spellcheck="false"></textarea>
+      </label>
     </div>
-    <textarea id="key" class="key-mask" rows="2" placeholder="gsk_... 或 AIza... / sk-...（多組請換行或逗號分隔）" autocomplete="off" spellcheck="false"></textarea>
-    <p class="muted" id="provider-hint">可到 <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>（Groq）或 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>（Gemini）申請。金鑰只留在這個分頁，關閉就清除。</p>
+
+    <p class="muted" id="provider-hint" style="margin-bottom:0">可到 <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>（Groq）或 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>（Gemini）申請。金鑰只留在這個分頁，關閉就清除。</p>
   </div>
   <div class="card">
     <h2>2. 載入論文</h2>
@@ -195,28 +220,42 @@ let paper = null, pdfDoc = null, currentPage = 1, zoom = 1.25, busy = false, kwF
 let dex = [];
 try { dex = JSON.parse(localStorage.getItem(STORE)) || []; } catch (e) {}
 try {
-  $('key').value = sessionStorage.getItem('groqKey') || '';
+  $('key-groq').value = sessionStorage.getItem('keyGroq') || '';
+  $('key-gemini').value = sessionStorage.getItem('keyGemini') || '';
+  $('key-custom').value = sessionStorage.getItem('keyCustom') || '';
+  const legacyKey = sessionStorage.getItem('groqKey') || '';
+  if (legacyKey && !$('key-groq').value && !$('key-gemini').value) {
+    if (/^AIza/.test(legacyKey)) $('key-gemini').value = legacyKey;
+    else $('key-groq').value = legacyKey;
+  }
   const savedProv = sessionStorage.getItem('apiProvider');
   if (savedProv && $('provider').querySelector(`option[value="${savedProv}"]`)) $('provider').value = savedProv;
-  const savedModel = sessionStorage.getItem('apiModel');
-  if (savedModel) $('model').value = savedModel;
-  const savedEp = sessionStorage.getItem('apiEndpoint');
-  if (savedEp) $('endpoint').value = savedEp;
-  $('endpoint-wrap').hidden = $('provider').value !== 'custom';
+  if (sessionStorage.getItem('modelGroq')) $('model-groq').value = sessionStorage.getItem('modelGroq');
+  if (sessionStorage.getItem('modelGemini')) $('model-gemini').value = sessionStorage.getItem('modelGemini');
+  if (sessionStorage.getItem('modelCustom')) $('model-custom').value = sessionStorage.getItem('modelCustom');
+  if (sessionStorage.getItem('apiEndpoint')) $('endpoint').value = sessionStorage.getItem('apiEndpoint');
+  $('custom-wrap').hidden = $('provider').value !== 'custom';
+  $('std-keys').hidden = $('provider').value === 'custom';
 } catch (e) {}
 function saveSessionApi() {
   try {
-    sessionStorage.setItem('groqKey', $('key').value.trim());
+    sessionStorage.setItem('keyGroq', $('key-groq').value.trim());
+    sessionStorage.setItem('keyGemini', $('key-gemini').value.trim());
+    sessionStorage.setItem('keyCustom', $('key-custom').value.trim());
     sessionStorage.setItem('apiProvider', $('provider').value);
-    sessionStorage.setItem('apiModel', $('model').value.trim());
+    sessionStorage.setItem('modelGroq', $('model-groq').value.trim());
+    sessionStorage.setItem('modelGemini', $('model-gemini').value.trim());
+    sessionStorage.setItem('modelCustom', $('model-custom').value.trim());
     sessionStorage.setItem('apiEndpoint', $('endpoint').value.trim());
   } catch (e) {}
 }
-$('key').oninput = saveSessionApi;
-$('model').oninput = saveSessionApi;
-$('endpoint').oninput = saveSessionApi;
+['key-groq', 'key-gemini', 'key-custom', 'model-groq', 'model-gemini', 'model-custom', 'endpoint'].forEach(id => {
+  $(id).oninput = saveSessionApi;
+});
 $('toggleKey').onclick = () => {
-  const masked = $('key').classList.toggle('key-mask');
+  const masked = $('key-groq').classList.toggle('key-mask');
+  $('key-gemini').classList.toggle('key-mask', masked);
+  $('key-custom').classList.toggle('key-mask', masked);
   $('toggleKey').textContent = masked ? '顯示金鑰' : '隱藏金鑰';
 };
 
@@ -600,15 +639,37 @@ const PROVIDERS = {
 let keyIndex = 0;
 
 $('provider').onchange = () => {
-  const p = PROVIDERS[$('provider').value];
-  $('endpoint-wrap').hidden = $('provider').value !== 'custom';
-  if (p.endpoint) $('endpoint').value = p.endpoint;
-  if (p.model) $('model').value = p.model;
+  const isCustom = $('provider').value === 'custom';
+  $('custom-wrap').hidden = !isCustom;
+  $('std-keys').hidden = isCustom;
+  keyIndex = 0;
   saveSessionApi();
 };
 
+function splitKeys(val) {
+  return (val || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+}
+
+function getKeyPool() {
+  const prov = $('provider').value;
+  if (prov === 'custom') {
+    const ep = $('endpoint').value.trim();
+    const m = $('model-custom').value.trim();
+    return splitKeys($('key-custom').value).map(key => ({ provider: 'custom', key, model: m, endpoint: ep }));
+  }
+  const groqModel = $('model-groq').value.trim() || PROVIDERS.groq.model;
+  const geminiModel = $('model-gemini').value.trim() || PROVIDERS.gemini.model;
+  const groqList = splitKeys($('key-groq').value).map(key => ({
+    provider: 'groq', key, model: groqModel, endpoint: PROVIDERS.groq.endpoint
+  }));
+  const geminiList = splitKeys($('key-gemini').value).map(key => ({
+    provider: 'gemini', key, model: geminiModel, endpoint: PROVIDERS.gemini.endpoint
+  }));
+  return prov === 'gemini' ? [...geminiList, ...groqList] : [...groqList, ...geminiList];
+}
+
 function getKeys() {
-  return $('key').value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+  return getKeyPool().map(x => x.key);
 }
 
 let stopRequested = false, activeCtrl = null, cancelSleep = null;
@@ -629,37 +690,25 @@ $('stopAi').onclick = () => {
 
 async function ask(system, user) {
   checkStop();
-  const keys = getKeys();
-  if (!keys.length) throw new Error('請先到首頁貼上至少一組 API 金鑰。');
-  const provider = $('provider').value;
-  const endpoint = $('endpoint').value.trim();
-  let model = $('model').value.trim();
-  if (!endpoint) throw new Error('請填寫 API 端點網址。');
-  if (!model) throw new Error('請填寫模型名稱。');
+  const pool = getKeyPool();
+  if (!pool.length) throw new Error('請先到首頁貼上至少一組 Groq 或 Google Gemini API 金鑰。');
+  const keys = pool.map(x => x.key);
 
-  let effectiveProvider = provider;
-  let effectiveModel = model;
-  let effectiveEndpoint = endpoint;
   let useJsonFormat = true;
   let lastErr = '';
   let rateHits = 0;
   const triedModels = new Set();
 
-  const maxAttempts = Math.max(8, keys.length + 5);
+  const maxAttempts = Math.max(8, pool.length + 5);
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     checkStop();
-    const activeKey = keys[keyIndex % keys.length];
-
-    if (provider !== 'custom') {
-      if (activeKey.startsWith('AIza')) {
-        effectiveProvider = 'gemini';
-        if (!/^gemini/i.test(effectiveModel)) effectiveModel = PROVIDERS.gemini.model;
-      } else if (activeKey.startsWith('gsk_')) {
-        effectiveProvider = 'groq';
-        effectiveEndpoint = PROVIDERS.groq.endpoint;
-        if (/^gemini/i.test(effectiveModel)) effectiveModel = PROVIDERS.groq.model;
-      }
-    }
+    const slot = pool[keyIndex % pool.length];
+    const activeKey = slot.key;
+    let effectiveProvider = slot.provider;
+    let effectiveModel = slot.model;
+    let effectiveEndpoint = slot.endpoint;
+    if (!effectiveEndpoint) throw new Error('請填寫 API 端點網址。');
+    if (!effectiveModel) throw new Error('請填寫模型名稱。');
 
     let res;
     let geminiModel = '';
@@ -739,9 +788,9 @@ async function ask(system, user) {
           const candidates = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
           const nextModel = candidates.find(m => !triedModels.has(m));
           if (nextModel) {
-            model = nextModel;
+            slot.model = nextModel;
             effectiveModel = nextModel;
-            $('model').value = nextModel;
+            $('model-gemini').value = nextModel;
             saveSessionApi();
             status(`模型「${geminiModel}」免費額度已滿，自動切換為「${nextModel}」重試…`);
             await sleep(500);
@@ -795,9 +844,9 @@ async function ask(system, user) {
               avail.find(n => /flash/i.test(n)) ||
               avail[0];
             if (fallback) {
-              model = fallback;
+              slot.model = fallback;
               effectiveModel = fallback;
-              $('model').value = fallback;
+              $('model-gemini').value = fallback;
               saveSessionApi();
               status(`模型「${geminiModel}」目前不可用，已自動切換為「${fallback}」重試…`);
               continue;
@@ -935,8 +984,8 @@ $('analyze').onclick = () => run(async () => {
   const all = paper.sections.flatMap(s => s.paras.map(p => ({ sec: s.name, p })));
   const ids = new Set(all.map(x => x.p.id));
   const str = v => typeof v === 'string' ? v : '';
-  const keys = getKeys();
-  const isGroq = $('provider').value === 'groq' || (keys[0] && keys[0].startsWith('gsk_'));
+  const pool = getKeyPool();
+  const isGroq = pool.length > 0 && pool[0].provider === 'groq';
 
   const analyzeTwoPass = async () => {
     const mid = Math.ceil(all.length / 2);
