@@ -809,10 +809,10 @@ async function ask(system, user) {
 }
 async function run(fn) {
   if (busy) return;
-  busy = true; document.querySelectorAll('#reader button, #reader select').forEach(b => b.disabled = true);
+  const aiBtns = ['trPage', 'trAll', 'analyze'].map(id => $(id)).filter(Boolean);
+  busy = true; aiBtns.forEach(b => b.disabled = true);
   try { await fn(); } catch (e) { status(e.message, true); }
-  busy = false; document.querySelectorAll('#reader button, #reader select').forEach(b => b.disabled = false);
-  if (pdfDoc) { $('prevPage').disabled = currentPage <= 1; $('nextPage').disabled = currentPage >= pdfDoc.numPages; }
+  busy = false; aiBtns.forEach(b => b.disabled = false);
 }
 
 /* ---------- 翻譯 ---------- */
