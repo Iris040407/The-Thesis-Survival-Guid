@@ -119,6 +119,7 @@ td,th{border-bottom:1px solid #cfdedc;padding:8px;text-align:left;vertical-align
       <button id="trPage" class="primary">翻譯本頁</button>
       <button id="trAll">翻譯全部</button>
       <button id="analyze" class="primary">擷取重點並收進圖鑑</button>
+      <button id="stopAi" hidden style="border-color:#8c2f1b;color:#8c2f1b">⏹ 停止翻譯</button>
     </div>
 
     <div class="split-reader">
@@ -610,8 +611,24 @@ function getKeys() {
   return $('key').value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
 }
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+let stopRequested = false, activeCtrl = null, cancelSleep = null;
+const sleep = ms => new Promise(resolve => {
+  if (stopRequested) return resolve();
+  const t = setTimeout(() => { cancelSleep = null; resolve(); }, ms);
+  cancelSleep = () => { clearTimeout(t); cancelSleep = null; resolve(); };
+});
+function checkStop() { if (stopRequested) throw new Error('__STOPPED__'); }
+
+$('stopAi').onclick = () => {
+  if (!busy) return;
+  stopRequested = true;
+  if (activeCtrl) { try { activeCtrl.abort(); } catch (e) {} }
+  if (cancelSleep) cancelSleep();
+  status('正在停止翻譯…');
+};
+
 async function ask(system, user) {
+  checkStop();
   const keys = getKeys();
   if (!keys.length) throw new Error('請先到首頁貼上至少一組 API 金鑰。');
   const provider = $('provider').value;
@@ -630,6 +647,7 @@ async function ask(system, user) {
 
   const maxAttempts = Math.max(8, keys.length + 5);
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    checkStop();
     const activeKey = keys[keyIndex % keys.length];
 
     if (provider !== 'custom') {
@@ -650,6 +668,7 @@ async function ask(system, user) {
       triedModels.add(geminiModel);
     }
     const ctrl = new AbortController();
+    activeCtrl = ctrl;
     const timer = setTimeout(() => ctrl.abort(), 35000);
     try {
       if (effectiveProvider === 'gemini') {
@@ -683,6 +702,10 @@ async function ask(system, user) {
       }
     } catch (e) {
       clearTimeout(timer);
+    activeCtrl = null;
+    checkStop();
+      activeCtrl = null;
+      checkStop();
       const waitSec = Math.min(10, 2 * (attempt + 1));
       if (e.name === 'AbortError') {
         lastErr = '請求超過 35 秒未回應';
@@ -696,6 +719,8 @@ async function ask(system, user) {
       continue;
     }
     clearTimeout(timer);
+    activeCtrl = null;
+    checkStop();
 
     if (res.status === 429) {
       const body429 = await res.json().catch(() => ({}));
@@ -810,9 +835,25 @@ async function ask(system, user) {
 async function run(fn) {
   if (busy) return;
   const aiBtns = ['trPage', 'trAll', 'analyze'].map(id => $(id)).filter(Boolean);
-  busy = true; aiBtns.forEach(b => b.disabled = true);
-  try { await fn(); } catch (e) { status(e.message, true); }
-  busy = false; aiBtns.forEach(b => b.disabled = false);
+  stopRequested = false;
+  busy = true;
+  aiBtns.forEach(b => b.disabled = true);
+  $('stopAi').hidden = false;
+  try {
+    await fn();
+  } catch (e) {
+    if (e.message === '__STOPPED__') {
+      renderZhPane(); persist();
+      status('⏹ 已停止翻譯，目前已翻譯好的段落皆已保留。');
+    } else {
+      status(e.message, true);
+    }
+  }
+  busy = false;
+  stopRequested = false;
+  activeCtrl = null;
+  $('stopAi').hidden = true;
+  aiBtns.forEach(b => b.disabled = false);
 }
 
 /* ---------- 翻譯 ---------- */
